@@ -1,0 +1,34 @@
+{
+  "name": "impegno-giusto",
+  "version": "0.1.0",
+  "description": "Legge ogni messaggio, sceglie il livello di impegno che serve (basso, medio, alto, molto alto, massimo) e ti propone di cambiarlo, oppure lo cambia da solo in modalità automatica.",
+  "author": {
+    "name": "Alessio e Claude Code"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "modalita": {
+      "type": "string",
+      "title": "Modalità",
+      "description": "suggerimento: chiede prima di cambiare il livello; automatico: lo cambia da solo a ogni messaggio",
+      "default": "suggerimento",
+      "options": [
+        "suggerimento",
+        "automatico"
+      ]
+    },
+    "modello": {
+      "type": "string",
+      "title": "Modello che sceglie il livello",
+      "description": "Il modello del controllo rapido fatto a ogni messaggio: haiku costa meno ed è più veloce, sonnet è più accurato",
+      "default": "haiku",
+      "options": [
+        "haiku",
+        "sonnet"
+      ]
+    }
+  },
+  "homepage": "https://github.com/Extenebrishub/impegno-giusto",
+  "repository": "https://github.com/Extenebrishub/impegno-giusto"
+}

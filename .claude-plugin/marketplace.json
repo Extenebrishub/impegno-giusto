@@ -1,0 +1,14 @@
+{
+  "name": "impegno-giusto",
+  "owner": {
+    "name": "Alessio e Claude Code"
+  },
+  "description": "Mod per Claude Code in italiano che sceglie il livello di impegno giusto per ogni messaggio",
+  "plugins": [
+    {
+      "name": "impegno-giusto",
+      "source": "./",
+      "description": "Legge ogni messaggio, sceglie il livello di impegno che serve (basso, medio, alto, molto alto, massimo) e ti propone di cambiarlo, oppure lo cambia da solo in modalità automatica."
+    }
+  ]
+}
