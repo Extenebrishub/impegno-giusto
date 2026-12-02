@@ -1,6 +1,6 @@
 {
   "name": "impegno-giusto",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Legge ogni messaggio, sceglie il livello di impegno che serve (basso, medio, alto, molto alto, massimo) e ti propone di cambiarlo, oppure lo cambia da solo in modalità automatica.",
   "author": {
     "name": "Alessio e Claude Code"

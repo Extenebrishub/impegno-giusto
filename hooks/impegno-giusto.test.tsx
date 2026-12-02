@@ -1,4 +1,6 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
+import type { On } from 'claude-code'
 
 import { comeLivello, contaParole, decidi, domandaPerIlModello, leggiScelta } from './livello'
 
@@ -93,4 +95,66 @@ test('un messaggio passa sempre, anche con la mod attiva', async ($, on) => {
   on('prompt.submit', (_, e) => ({ text: e.text }))
   const r = await $.prompt.submit({ text: 'aggiorna i driver della scheda video', wait: false, origin: { kind: 'composer' } })
   expect('text' in r && r.text).toBe('aggiorna i driver della scheda video')
+})
+
+// L'interruttore del quadro comandi (~/.claude/mod-italiane/interruttori.json).
+
+function interruttori(on: On, testo: string | null) {
+  mock.env(on, { USERPROFILE: '/casa' })
+  on('fs.read', (_, e) => {
+    const p = e.path.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/')
+    return (p === '/casa/.claude/mod-italiane/interruttori.json' && testo !== null
+      ? { value: testo }
+      : { deny: `ENOENT ${p}` }) as never
+  })
+}
+
+async function unGiro($: Parameters<TestBody>[0], on: On) {
+  let chiamate = 0
+  const livelli: unknown[] = []
+  on('model.complete', () => {
+    chiamate += 1
+    return { value: { isAnswered: true, text: '{"level":"high","why":"tocca i driver"}', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } } as never
+  })
+  on('session.messages', () => ({ value: [] }) as never)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('turn.step', async function* (_, e) {
+    livelli.push(e.effort)
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [] } as never
+  })
+  const r = await $.prompt.submit({ text: 'aggiorna i driver della scheda video', wait: false, origin: { kind: 'composer' } })
+  expect('text' in r && r.text).toBe('aggiorna i driver della scheda video')
+  const flusso = $.turn.step({ turnId: 't1', index: 0, model: 'm', effort: 'medium', messageCount: 1 } as never)
+  for await (const _ of flusso) {
+    // nessun pezzo da leggere
+  }
+  return { chiamate, livelli }
+}
+
+test('accesa (file assente): sceglie e cambia il livello', { options: { modalita: 'automatico' } }, async ($, on) => {
+  interruttori(on, null)
+  const { chiamate, livelli } = await unGiro($, on)
+  expect(chiamate).toBe(1)
+  expect(livelli).toEqual(['high'])
+})
+
+test('spenta dal quadro comandi: nessuna chiamata, livello invariato', { options: { modalita: 'automatico' } }, async ($, on) => {
+  interruttori(on, '{"impegno-giusto": false, "riordina-messaggi": true}')
+  const { chiamate, livelli } = await unGiro($, on)
+  expect(chiamate).toBe(0)
+  expect(livelli).toEqual(['medium'])
+})
+
+test('spenta: /impegno lo dice', async ($, on) => {
+  interruttori(on, '{"impegno-giusto": false}')
+  on('command.register', () => ({ value: { command: 'impegno' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(inizio)
+  expect(JSON.stringify(await $.command.run({ command: 'impegno', args: '' } as never))).toContain('spenta dal quadro comandi')
+})
+
+test('un file rovinato non spegne niente', { options: { modalita: 'automatico' } }, async ($, on) => {
+  interruttori(on, '{rotto')
+  const { chiamate } = await unGiro($, on)
+  expect(chiamate).toBe(1)
 })

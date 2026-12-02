@@ -4,6 +4,10 @@ import type { EngineInterface, Register, SessionMessage } from 'claude-code'
 import type { Avviso, Livello, Tenuta } from '../types'
 import { NOMI, comeLivello, contaParole, decidi, domandaPerIlModello, leggiScelta } from './livello'
 import type { Scelta } from './livello'
+import { accesa } from './interruttore'
+
+// Il nome nel file comune degli interruttori (quadro comandi).
+const MOD = 'impegno-giusto'
 
 const tenutaAtom = atom({ plugin: 'impegno-giusto', key: 'tenuta' } as const, null as Tenuta | null, {
   shape: 'tenuta-1',
@@ -140,6 +144,11 @@ export const register: Register = (on, options) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (e.command || e.isMeta || NON_PERSONA.has(e.origin?.kind ?? '')) return next(e)
+    // Spenta dal quadro comandi: nessuna scelta, nessuna domanda, nessuna chiamata al modello.
+    if (!(await accesa($, MOD))) {
+      inAttesa = null
+      return next(e)
+    }
     if (await read($, pausaAtom)) return next(e)
     const testo = e.text.trim()
     // I messaggi vuoti, i comandi e le risposte brevissime ("sì", "ok vai") non si valutano.
@@ -152,6 +161,11 @@ export const register: Register = (on, options) => {
   // Ogni richiesta della chat principale: la scelta alla prima, poi il livello tenuto su tutte.
   on('turn.step', async function* ($, e, next) {
     if (e.agentId !== undefined || typeof e.effort !== 'string') return yield* next(e)
+    // Spenta dal quadro comandi: la richiesta parte con il livello della persona.
+    if (!(await accesa($, MOD))) {
+      inAttesa = null
+      return yield* next(e)
+    }
     const arrivo = e.effort
     const inPausa = await read($, pausaAtom)
 
@@ -180,6 +194,9 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'impegno' }, async ($, e) => {
+    if (!(await accesa($, MOD))) {
+      return { text: 'Impegno giusto è spenta dal quadro comandi: riaccendila con /quadro.' }
+    }
     const arg = e.args.trim().toLowerCase()
     if (arg === 'auto' || arg === 'automatico' || arg === 'suggerimento') {
       const m: Modalita = arg === 'suggerimento' ? 'suggerimento' : 'automatico'
@@ -222,7 +239,7 @@ export const register: Register = (on, options) => {
   // Il menu dell'app non mostra il livello messo dalla mod: lo scrive l'etichetta in basso.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     const tenuta = await read($, tenutaAtom)
-    if (!tenuta || (await read($, pausaAtom))) return next(e)
+    if (!tenuta || (await read($, pausaAtom)) || !(await accesa($, MOD))) return next(e)
     const etichetta = `Impegno ${NOMI[tenuta.livello]}`
     if (e.surface === 'desktop' || e.surface === 'vscode') {
       const { Text } = $.ui.resolve(e)
@@ -233,7 +250,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const avviso = await read($, avvisoAtom)
-    if (!avviso || e.props.hasSurvey) return next(e)
+    if (!avviso || e.props.hasSurvey || !(await accesa($, MOD))) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     // Il pulsante riporta al livello della persona, quello che c'era prima della mod.
     const tenuta = await read($, tenutaAtom)
